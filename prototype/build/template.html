@@ -292,14 +292,18 @@ function phaseHTML(S){
       :`<div class="turncard empty">Deck shuffled: ${total} cards. Reveal the first turn.</div>`;
     const strip=state.drawn.map(c=>`<i style="background:${FACTIONS[c].hex}" title="${fname(c)}"></i>`).join('')+state.deck.map(()=>`<i class="left"></i>`).join('');
     return `<h2>Turn phase<small>${state.deck.length} cards left</small></h2>${card}<div class="strip" aria-label="Turns revealed so far">${strip}</div>
-      <div class="row">${state.deck.length?`<button class="btn primary" data-act="next">Reveal next turn</button>`:`<button class="btn primary" data-act="end">${state.round>=state.rounds?'Finish game':'End round '+state.round}</button>`}</div>`;
+      <div class="row">${state.deck.length?`<button class="btn primary" id="turnBtn" data-act="next"${locked()?' disabled':''}>Reveal next turn</button>`:`<button class="btn primary" id="turnBtn" data-act="end"${locked()?' disabled':''}>${state.round>=state.rounds?'Finish game':'End round '+state.round}</button>`}</div>`;
   }
   const st=[...S].sort(standingSort); const top=st[0]; const tied=st.filter(s=>standingSort(s,top)===0);
   return `<h2>Final standings</h2>${tied.length>1?`<div class="winner">Tie: ${tied.map(s=>fname(s.c)).join(' & ')}</div><p class="foot">Tied factions get 3 bonus units each and play a bonus round.</p>`
     :`<div class="winner" style="color:${FACTIONS[top.c].hex==='#2a2b30'?'#fff':FACTIONS[top.c].hex}">${fname(top.c)} wins${top.f.name?` for ${esc(top.f.name)}`:''}</div>`}
     <div class="row"><button class="btn" data-act="bonus">Play a bonus round</button><button class="btn primary" data-act="new">New game</button></div>`;
 }
-let flip=false;
+// After a turn is revealed, the turn button stays disabled for 2 s so a double click can't skip a turn.
+let lockUntil=0, lockTimer;
+const locked=()=>performance.now()<lockUntil;
+function lockTurnBtn(){ lockUntil=performance.now()+2000; clearTimeout(lockTimer);
+  lockTimer=setTimeout(()=>{ const b=$('turnBtn'); if(b) b.disabled=false; },2000); }
 $('panel').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.sph) return map?.flyTo(SPH[+b.dataset.sph]);
@@ -310,13 +314,13 @@ $('panel').addEventListener('click',e=>{
   if(a==='end') commit(()=>{ if(state.round>=state.rounds) state.phase='over'; else {state.round++; state.phase='mob';} state.deck=[]; state.drawn=[]; });
   if(a==='bonus') commit(()=>{ state.rounds++; state.round++; state.phase='mob'; });
 });
-function nextTurn(){ if(state.phase!=='turn'||!state.deck.length) return; commit(()=>{ const c=state.deck.shift(); state.drawn.push(c); state.brush=c; }); }
+function nextTurn(){ if(state.phase!=='turn'||!state.deck.length||locked()) return; lockTurnBtn(); commit(()=>{ const c=state.deck.shift(); state.drawn.push(c); state.brush=c; }); }
 $('brush').addEventListener('click',e=>{ const b=e.target.closest('button[data-b]'); if(!b) return; state.brush=b.dataset.b; persist(); renderBrush(); });
 $('undo').onclick=undo;
 addEventListener('keydown',e=>{
-  if(e.target.closest('input,textarea,select')) return;
+  if(e.target.closest?.('input,textarea,select')) return;
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo();}
-  else if((e.key===' '||e.key==='ArrowRight')&&!document.querySelector('.ov.open')&&!e.target.closest('button')){e.preventDefault();nextTurn();}
+  else if((e.key===' '||e.key==='ArrowRight')&&!document.querySelector('.ov.open')&&!e.target.closest?.('button')){e.preventDefault();nextTurn();}
   else if(e.key==='Escape') document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
 });
 function claim(t){
