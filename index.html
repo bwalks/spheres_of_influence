@@ -215,6 +215,8 @@ const undoStack=[];
 function load(){ try{const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1&&!s.sample&&s.factions?.length) return s;}catch(e){} return null; }
 function persist(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
 function commit(mut){ undoStack.push(JSON.stringify(state)); if(undoStack.length>60) undoStack.shift(); mut(); persist(); refresh(); }
+// A new or loaded game starts a fresh undo history, so Undo never reaches back into the previous game.
+function replaceGame(s){ state=s; undoStack.length=0; persist(); refresh(); }
 function undo(){ const s=undoStack.pop(); if(!s) return; state=JSON.parse(s); persist(); refresh(); }
 window.claude?.hot?.snapshot?.(()=>state);
 
@@ -351,9 +353,9 @@ $('setupGo').onclick=()=>{
   const st=sel.map(c=>draft.starts[c]).filter(Boolean);
   if(st.length!==sel.length) return $('setupErr').textContent='Give every faction a start location, or deal them randomly.';
   if(new Set(st).size!==st.length) return $('setupErr').textContent='Two factions share a start location.';
-  commit(()=>{ state={v:1,round:1,rounds:draft.rounds,phase:'mob',brush:sel[0],deck:[],drawn:[],
+  replaceGame({v:1,round:1,rounds:draft.rounds,phase:'mob',brush:sel[0],deck:[],drawn:[],
     factions:sel.map(c=>({c,name:(draft.names[c]||'').trim().slice(0,24),start:draft.starts[c]})),
-    owners:Object.fromEntries(sel.map(c=>[draft.starts[c],c]))}; });
+    owners:Object.fromEntries(sel.map(c=>[draft.starts[c],c]))});
   $('setupOv').classList.remove('open');
   map?.home();
 };
@@ -369,7 +371,7 @@ $('mLoad').onclick=()=>{ try{ const raw=$('codeIn').value.trim().replace(/^SOI1\
   if(s.v!==1||!Array.isArray(s.factions)||typeof s.owners!=='object') throw 0;
   s.factions=s.factions.filter(f=>FACTIONS[f.c]); for(const k in s.owners) if(!byId[k]||!FACTIONS[s.owners[k]]) delete s.owners[k];
   s.deck=(s.deck||[]).filter(c=>FACTIONS[c]); s.drawn=(s.drawn||[]).filter(c=>FACTIONS[c]);
-  commit(()=>{state=s;}); $('menuOv').classList.remove('open'); $('codeIn').value=''; }
+  replaceGame(s); $('menuOv').classList.remove('open'); $('codeIn').value=''; }
   catch(e){ $('codeErr').textContent='That game code could not be read.'; } };
 (async()=>{ try{ const d=await window.claude?.use?.('desktop'); const st=await d?.install?.state?.();
   if(st==='available'){ $('mInstall').hidden=false; $('mInstall').onclick=()=>d.install.request(); }
