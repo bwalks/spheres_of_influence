@@ -19,7 +19,7 @@ Companion web app for the [Spheres of Influence](https://littlenukegames.com/) b
 - Units from discarding special cards are not tracked. Add those by hand.
 
 ## How to use
-1. Open the [demo](https://bwalks.github.io/spheres_of_influence). It opens on a sample game. Choose **Start your own**, or open **Game → Start a new game**.
+1. Open the [demo](https://bwalks.github.io/spheres_of_influence). The new-game screen opens when there is no saved game. Later, use **Game → Start a new game**.
 2. Pick the factions at the table, enter player names if you like, and pick each faction's start location (or deal them randomly). The number of rounds is filled in from the rules.
 3. In each round, check the mobilization order, then choose **Shuffle turn deck** and reveal turns one at a time (Space or → also reveals the next turn).
 4. When control of a territory changes, pick that faction's chip above the map and tap the territory. Revealing a turn also selects that faction's chip automatically.
