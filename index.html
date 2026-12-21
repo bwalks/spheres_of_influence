@@ -54,8 +54,6 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:calc(100vh - 
 .panel{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:20px}
 .panel h2{margin:0 0 8px;font-size:20px;line-height:1.1;font-weight:700}
 .panel h2 small{font:500 13px Saira,sans-serif;color:var(--mute);margin-left:6px}
-.sample{font-size:13px;color:var(--mute);background:var(--panel2);border-radius:10px;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.sample button{min-height:36px;font-size:13px}
 /* phase card */
 .phase{border-radius:16px;padding:16px;background:var(--panel2);border:1px solid var(--line)}
 .turncard{border-radius:14px;padding:18px 16px;display:flex;align-items:center;gap:14px;min-height:108px;position:relative;overflow:hidden}
@@ -210,21 +208,11 @@ const shuffle = a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 const roundsFor = n=>n>=8?5:6;
 
 /* ---------- state ---------- */
-function sampleState(){
-  const owners={};
-  const give=(c,ids)=>ids.forEach(id=>owners[id]=c);
-  give('red',['us-1-card','us-3','us-2-oil','us-2-capital','us_ne-3','canada-2-capital','canada-1-oil','mx-3-capital-oil','cuba-1-card']);
-  give('blue',['russia-4-capital','russia-1','russia-3-oil','russia-1-card','russia-1-oil','poland-2','ukraine-2','kazakhstan-1-capital-oil']);
-  give('yellow',['china-1-oil','china-5-capital','china-3','china-1','china-1-card','korea-3','vietnam-2-card','taiwan-2-card']);
-  give('green',['egypt-2-capital','libya-1-oil','algeria-1-oil','morocco-1-card','middle_east-2-card','ethiopia-1','nigeria-2-oil-capital']);
-  give('purple',['germany-4-capital','france-3','italy-2','uk-4-capital','spain-2-card']);
-  return {v:1,sample:true,round:3,rounds:6,phase:'turn',brush:'red',
-    factions:[{c:'red',name:'Sam',start:'us-2-capital'},{c:'blue',name:'Priya',start:'russia-4-capital'},{c:'yellow',name:'Jonah',start:'china-5-capital'},{c:'green',name:'Ines',start:'egypt-2-capital'},{c:'purple',name:'Sam',start:'germany-4-capital'}],
-    owners, deck:['blue','green','red','yellow','purple','red','green','blue','yellow'], drawn:['yellow','red','blue','green','red','purple','blue','yellow','red','green']};
-}
+// Before any game is set up: an empty board with no factions.
+const emptyState=()=>({v:1,round:1,rounds:6,phase:'none',brush:'clear',factions:[],owners:{},deck:[],drawn:[]});
 let state;
 const undoStack=[];
-function load(){ try{const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1) return s;}catch(e){} return null; }
+function load(){ try{const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1&&!s.sample&&s.factions?.length) return s;}catch(e){} return null; }
 function persist(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
 function commit(mut){ undoStack.push(JSON.stringify(state)); if(undoStack.length>60) undoStack.shift(); mut(); persist(); refresh(); }
 function undo(){ const s=undoStack.pop(); if(!s) return; state=JSON.parse(s); persist(); refresh(); }
@@ -253,20 +241,21 @@ function refresh(){
 }
 function renderTop(){
   const ph={mob:'Mobilization',turn:'Turn phase',over:'Game over'}[state.phase];
+  if(!state.factions.length) $('round').innerHTML=`<span class="ph">No game in progress</span>`; else
   $('round').innerHTML=`<span class="pill">Round ${state.round} / ${state.rounds}</span><span class="ph">${ph}</span>`;
   $('undo').disabled=!undoStack.length;
 }
 function renderBrush(){
+  if(!state.factions.length){ $('brush').innerHTML=`<span class="hint">Start a new game to claim territories. Drag to orbit.</span>`; return; }
   const b=state.factions.map(f=>`<button data-b="${f.c}" aria-pressed="${state.brush===f.c}">${sw(f.c)}${fname(f.c)}</button>`).join('');
   $('brush').innerHTML=b+`<button data-b="clear" aria-pressed="${state.brush==='clear'}"><span class="sw" style="background:repeating-linear-gradient(45deg,#555 0 4px,#2a2e34 4px 8px)"></span>Clear</button><span class="hint">Tap a territory to claim it. Drag to orbit.</span>`;
 }
 function renderPanel(){
   const S=allStats();
   let h='';
-  if(state.sample) h+=`<div class="sample"><span>Sample game in progress.</span><button class="btn primary" data-act="new">Start your own</button></div>`;
   h+=`<section class="phase">${phaseHTML(S)}</section>`;
   const st=[...S].sort(standingSort);
-  h+=`<section><h2>Standings<small>spheres, then capitals, then start cards</small></h2><div class="facs">${st.map((s,i)=>`
+  if(S.length) h+=`<section><h2>Standings<small>spheres, then capitals, then start cards</small></h2><div class="facs">${st.map((s,i)=>`
     <div class="fac"><span class="bar" style="background:${FACTIONS[s.c].hex}"></span>
       <div class="nm"><span class="rk">#${i+1}</span>${fname(s.c)}${s.f.name?`<span class="pl">${esc(s.f.name)}</span>`:''}</div>
       <div class="score">${s.spheres}<small>${s.spheres===1?'sphere':'spheres'}</small></div>
@@ -280,6 +269,7 @@ function renderPanel(){
   flip=false;
 }
 function phaseHTML(S){
+  if(!S.length) return `<h2>No game in progress</h2><p class="foot" style="margin:0 0 12px">Pick the factions at the table and their start locations to begin.</p><div class="row"><button class="btn primary" data-act="new">Start a new game</button></div>`;
   if(state.phase==='mob'){
     const ord=[...S].sort(placeSort);
     const deckN=S.reduce((a,s)=>a+s.turns,0);
@@ -327,6 +317,7 @@ addEventListener('keydown',e=>{
 });
 function claim(t){
   if(t==null) return;
+  if(!state.factions.length) return openSetup();
   const id=T[t].id, b=state.brush;
   commit(()=>{ if(b==='clear'||state.owners[id]===b) delete state.owners[id]; else state.owners[id]=b; });
 }
@@ -334,7 +325,7 @@ function claim(t){
 /* ---------- setup ---------- */
 let draft;
 function openSetup(){
-  const prev=state.sample?null:state;
+  const prev=state.factions.length?state:null;
   draft={sel:prev?prev.factions.map(f=>f.c):['red','blue','yellow','green'],names:{},starts:{},rounds:null};
   if(prev) prev.factions.forEach(f=>{draft.names[f.c]=f.name;draft.starts[f.c]=f.start;});
   draft.rounds=roundsFor(draft.sel.length);
@@ -360,7 +351,7 @@ $('setupGo').onclick=()=>{
   const st=sel.map(c=>draft.starts[c]).filter(Boolean);
   if(st.length!==sel.length) return $('setupErr').textContent='Give every faction a start location, or deal them randomly.';
   if(new Set(st).size!==st.length) return $('setupErr').textContent='Two factions share a start location.';
-  commit(()=>{ state={v:1,sample:false,round:1,rounds:draft.rounds,phase:'mob',brush:sel[0],deck:[],drawn:[],
+  commit(()=>{ state={v:1,round:1,rounds:draft.rounds,phase:'mob',brush:sel[0],deck:[],drawn:[],
     factions:sel.map(c=>({c,name:(draft.names[c]||'').trim().slice(0,24),start:draft.starts[c]})),
     owners:Object.fromEntries(sel.map(c=>[draft.starts[c],c]))}; });
   $('setupOv').classList.remove('open');
@@ -525,8 +516,10 @@ async function initMap(){
 
 /* ---------- boot ---------- */
 function start(data){
-  state=(data&&data.v===1&&data.factions)?data:(load()||sampleState());
+  const saved=(data&&data.v===1&&data.factions?.length)?data:load();
+  state=saved||emptyState();
   refresh(); initMap();
+  if(!saved) openSetup();
 }
 const hot=window.claude?.hot;
 hot?.ready?hot.ready(start):start(hot?.data??{});
